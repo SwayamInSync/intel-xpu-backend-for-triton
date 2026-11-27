@@ -329,7 +329,11 @@ class XPUBackend(BaseBackend, metaclass=XPUBackendMeta):
         is_lts = self.is_lts(tgt_prop.get('driver_version'))
         dev_prop['has_bfloat16_arithmetic'] = tgt_prop.get('has_bfloat16_arithmetic', not is_lts)
         dev_prop['has_bfloat16_conversion'] = tgt_prop.get('has_bfloat16_conversion', False)
-        dev_prop['has_predicated_io'] = tgt_prop.get('has_predicated_io', not is_lts)
+        # On Xe3 (PTL), IGC miscompiles some kernels that use predicated loads/stores when optimizing: the results are
+        # wrong and the kernel then faults, resetting the engine (#8003, #8004). Lower masked loads/stores as a branch
+        # on the mask there. Keyed on `device_arch`: Inductor's targets lack the "arch" key.
+        dev_prop['has_predicated_io'] = tgt_prop.get('has_predicated_io', not is_lts
+                                                     and not self.device_arch.startswith("ptl"))
         dev_prop['has_subgroup_matrix_multiply_accumulate'] = tgt_prop.get('has_subgroup_matrix_multiply_accumulate',
                                                                            False)
         dev_prop['has_subgroup_scaled_matrix_multiply_accumulate'] = tgt_prop.get(
